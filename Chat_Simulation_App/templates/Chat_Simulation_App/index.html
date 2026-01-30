@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI-Assisted Secure Chat Simulation</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .chat-panel {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .chat-header {
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 1.2em;
+        }
+
+        .person-a-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .person-b-header {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+        }
+
+        .messages-container {
+            height: 400px;
+            overflow-y: auto;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 15px;
+            background: #f9f9f9;
+        }
+
+        .message {
+            margin-bottom: 12px;
+            padding: 10px 15px;
+            border-radius: 8px;
+            animation: fadeIn 0.3s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .message-sent {
+            background: #e3f2fd;
+            border-left: 4px solid #667eea;
+        }
+
+        .message-received {
+            background: #fff3e0;
+            border-left: 4px solid #f5576c;
+        }
+
+        .message-encrypted {
+            background: #fff9c4;
+            border-left: 4px solid #ffa726;
+            font-family: 'Courier New', monospace;
+        }
+
+        .message-meta {
+            font-size: 0.85em;
+            color: #666;
+            margin-top: 5px;
+        }
+
+        .input-area {
+            display: flex;
+            gap: 10px;
+        }
+
+        .input-area input {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1em;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        /* AI SECURITY DASHBOARD - NEW */
+        .security-dashboard {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            margin-bottom: 20px;
+        }
+
+        .dashboard-header {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 1.3em;
+        }
+
+        .security-metrics {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .metric-card {
+            background: linear-gradient(135deg, #e0f7fa 0%, #b2ebf2 100%);
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        .metric-label {
+            font-size: 0.9em;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .metric-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #11998e;
+        }
+
+        .risk-indicator {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+            margin-top: 5px;
+        }
+
+        .risk-low { background: #c8e6c9; color: #2e7d32; }
+        .risk-moderate { background: #fff9c4; color: #f57f17; }
+        .risk-high { background: #ffccbc; color: #d84315; }
+        .risk-critical { background: #ffcdd2; color: #c62828; }
+
+        .analysis-section {
+            background: #f5f5f5;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+        }
+
+        .analysis-title {
+            font-weight: bold;
+            color: #11998e;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }
+
+        .recommendation {
+            background: white;
+            padding: 10px;
+            border-left: 4px solid #ff9800;
+            margin-bottom: 10px;
+            border-radius: 5px;
+        }
+
+        .recommendation-severity {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 0.85em;
+            font-weight: bold;
+            margin-right: 10px;
+        }
+
+        .severity-high { background: #ffcdd2; color: #c62828; }
+        .severity-moderate { background: #fff9c4; color: #f57f17; }
+        .severity-info { background: #c8e6c9; color: #2e7d32; }
+
+        .attack-simulation {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+        }
+
+        .attack-card {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        .attack-card h4 {
+            color: #11998e;
+            margin-bottom: 10px;
+        }
+
+        .resistance-bar {
+            height: 20px;
+            background: #e0e0e0;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+
+        .resistance-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #11998e 0%, #38ef7d 100%);
+            transition: width 0.5s ease;
+        }
+
+        /* Statistics Panel */
+        .stats-panel {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+        }
+
+        .stat-item {
+            background: linear-gradient(135deg, #ffeaa7 0%, #fdcb6e 100%);
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .stat-label {
+            font-size: 0.9em;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🔐 AI-Assisted Cloud-Based Secure Chat Simulation</h1>
+            <p>Dynamic Polyalphabetic Encryption with Intelligent Security Analysis</p>
+        </header>
+
+        <!-- Chat Interface -->
+        <div class="main-grid">
+            <!-- Person A Panel -->
+            <div class="chat-panel">
+                <div class="chat-header person-a-header">
+                    👤 Person A
+                </div>
+                <div id="messagesA" class="messages-container"></div>
+                <div class="input-area">
+                    <input type="text" id="messageInputA" placeholder="Type message..." />
+                    <button class="btn btn-primary" onclick="sendMessage('PersonA', 'PersonB')">Send</button>
+                </div>
+                <div class="controls">
+                    <button class="btn btn-secondary" onclick="toggleEncrypted()">Show Encrypted</button>
+                    <button class="btn btn-secondary" onclick="clearMessages()">Clear Chat</button>
+                </div>
+            </div>
+
+            <!-- Person B Panel -->
+            <div class="chat-panel">
+                <div class="chat-header person-b-header">
+                    👤 Person B
+                </div>
+                <div id="messagesB" class="messages-container"></div>
+                <div class="input-area">
+                    <input type="text" id="messageInputB" placeholder="Type message..." />
+                    <button class="btn btn-secondary" onclick="sendMessage('PersonB', 'PersonA')">Send</button>
+                </div>
+                <div class="controls">
+                    <button class="btn btn-primary" onclick="toggleEncrypted()">Show Encrypted</button>
+                    <button class="btn btn-primary" onclick="clearMessages()">Clear Chat</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- AI SECURITY DASHBOARD - NEW -->
+        <div class="security-dashboard">
+            <div class="dashboard-header">
+                🤖 AI-Powered Security Analysis Dashboard
+            </div>
+
+            <div class="security-metrics">
+                <div class="metric-card">
+                    <div class="metric-label">Security Score</div>
+                    <div class="metric-value" id="securityScore">--</div>
+                    <div id="riskIndicator"></div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Entropy</div>
+                    <div class="metric-value" id="entropyScore">--</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Key Diversity</div>
+                    <div class="metric-value" id="diversityScore">--</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Pattern Resistance</div>
+                    <div class="metric-value" id="patternScore">--</div>
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                <div class="analysis-section">
+                    <div class="analysis-title">📊 Attack Resistance Analysis</div>
+                    <div id="attackSimulations"></div>
+                </div>
+
+                <div class="analysis-section">
+                    <div class="analysis-title">💡 AI Recommendations</div>
+                    <div id="recommendations"></div>
+                </div>
+            </div>
+
+            <div style="text-align: center; margin-top: 15px;">
+                <button class="btn btn-primary" onclick="runSecurityAnalysis()">🔍 Run AI Security Analysis</button>
+                <button class="btn btn-secondary" onclick="runAttackSimulation()">⚡ Simulate Attacks</button>
+                <button class="btn btn-primary" onclick="generateSecurityReport()">📄 Generate Full Report</button>
+            </div>
+        </div>
+
+        <!-- Statistics Panel -->
+        <div class="stats-panel">
+            <div class="dashboard-header" style="background: linear-gradient(135deg, #ffeaa7 0%, #fdcb6e 100%); color: #333;">
+                📊 Database & Encryption Statistics
+            </div>
+            <div class="stats-grid">
+                <div class="stat-item">
+                    <div class="stat-label">Total Messages</div>
+                    <div class="stat-value" id="totalMessages">0</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">Cloud Database</div>
+                    <div class="stat-value" id="dbName">MongoDB Atlas</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">Active Keys</div>
+                    <div class="stat-value">7</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let showEncrypted = false;
+
+        // Auto-refresh
+        setInterval(() => {
+            refreshMessages('PersonA', 'PersonB', 'messagesA');
+            refreshMessages('PersonB', 'PersonA', 'messagesB');
+            updateStatistics();
+        }, 3000);
+
+        async function sendMessage(sender, receiver) {
+            const inputId = sender === 'PersonA' ? 'messageInputA' : 'messageInputB';
+            const message = document.getElementById(inputId).value;
+
+            if (!message.trim()) return;
+
+            try {
+                const response = await fetch('/api/send/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        sender_id: sender,
+                        receiver_id: receiver,
+                        message: message
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    document.getElementById(inputId).value = '';
+                    refreshMessages(sender, receiver, sender === 'PersonA' ? 'messagesA' : 'messagesB');
+                    updateStatistics();
+                }
+            } catch (error) {
+                console.error('Send error:', error);
+            }
+        }
+
+        async function refreshMessages(sender, receiver, containerId) {
+            try {
+                const response = await fetch(`/api/messages/?sender_id=${sender}&receiver_id=${receiver}&show_encrypted=${showEncrypted}`);
+                const data = await response.json();
+
+                if (data.success) {
+                    const container = document.getElementById(containerId);
+                    container.innerHTML = '';
+
+                    data.messages.forEach(msg => {
+                        const messageDiv = document.createElement('div');
+
+                        let className = 'message ';
+                        if (msg.is_encrypted) {
+                            className += 'message-encrypted';
+                        } else {
+                            className += msg.sender === sender ? 'message-sent' : 'message-received';
+                        }
+
+                        messageDiv.className = className;
+
+                        let html = `<div>${msg.message}</div>`;
+                        if (msg.is_encrypted) {
+                            html += `<div class="message-meta">🔑 Key: ${msg.key_used} | ⏰ ${msg.timestamp}</div>`;
+                        } else {
+                            html += `<div class="message-meta">⏰ ${msg.timestamp}</div>`;
+                        }
+
+                        messageDiv.innerHTML = html;
+                        container.appendChild(messageDiv);
+                    });
+
+                    container.scrollTop = container.scrollHeight;
+                }
+            } catch (error) {
+                console.error('Refresh error:', error);
+            }
+        }
+
+        function toggleEncrypted() {
+            showEncrypted = !showEncrypted;
+            refreshMessages('PersonA', 'PersonB', 'messagesA');
+            refreshMessages('PersonB', 'PersonA', 'messagesB');
+        }
+
+        async function clearMessages() {
+            if (!confirm('Clear all messages?')) return;
+
+            try {
+                const response = await fetch('/api/clear/', { method: 'POST' });
+                const data = await response.json();
+
+                if (data.success) {
+                    document.getElementById('messagesA').innerHTML = '';
+                    document.getElementById('messagesB').innerHTML = '';
+                    updateStatistics();
+
+                    // Reset AI analysis
+                    document.getElementById('securityScore').textContent = '--';
+                    document.getElementById('entropyScore').textContent = '--';
+                    document.getElementById('diversityScore').textContent = '--';
+                    document.getElementById('patternScore').textContent = '--';
+                    document.getElementById('riskIndicator').innerHTML = '';
+                    document.getElementById('recommendations').innerHTML = '<div class="loading">Send messages to get recommendations</div>';
+                    document.getElementById('attackSimulations').innerHTML = '<div class="loading">No data to analyze</div>';
+                }
+            } catch (error) {
+                console.error('Clear error:', error);
+            }
+        }
+
+        async function updateStatistics() {
+            try {
+                const response = await fetch('/api/statistics/');
+                const data = await response.json();
+
+                if (data.success) {
+                    document.getElementById('totalMessages').textContent = data.statistics.total_messages;
+                    document.getElementById('dbName').textContent = data.statistics.database_name;
+                }
+            } catch (error) {
+                console.error('Stats error:', error);
+            }
+        }
+
+        // NEW: AI Security Analysis
+        async function runSecurityAnalysis() {
+            document.getElementById('recommendations').innerHTML = '<div class="loading">🤖 AI analyzing encryption patterns...</div>';
+
+            try {
+                const response = await fetch('/api/ai-analysis/');
+                const data = await response.json();
+
+                if (data.success) {
+                    const analysis = data.analysis;
+
+                    // Update metrics
+                    document.getElementById('securityScore').textContent = analysis.security_score;
+                    document.getElementById('entropyScore').textContent = analysis.metrics.entropy.toFixed(1);
+                    document.getElementById('diversityScore').textContent = analysis.metrics.key_diversity.toFixed(1);
+                    document.getElementById('patternScore').textContent = analysis.metrics.pattern_resistance.toFixed(1);
+
+                    // Update risk indicator
+                    const riskClass = `risk-${analysis.risk_level.toLowerCase()}`;
+                    document.getElementById('riskIndicator').innerHTML =
+                        `<span class="risk-indicator ${riskClass}">${analysis.risk_level}</span>`;
+
+                    // Show recommendations
+                    let recHtml = '';
+                    analysis.recommendations.forEach(rec => {
+                        const severityClass = `severity-${rec.severity.toLowerCase()}`;
+                        recHtml += `
+                            <div class="recommendation">
+                                <span class="recommendation-severity ${severityClass}">${rec.severity}</span>
+                                <strong>${rec.issue}</strong>
+                                <p style="margin-top: 5px; color: #666;">${rec.suggestion}</p>
+                            </div>
+                        `;
+                    });
+                    document.getElementById('recommendations').innerHTML = recHtml;
+                }
+            } catch (error) {
+                console.error('Analysis error:', error);
+                document.getElementById('recommendations').innerHTML = '<div class="loading">Error running analysis</div>';
+            }
+        }
+
+        // NEW: Attack Simulation
+        async function runAttackSimulation() {
+            document.getElementById('attackSimulations').innerHTML = '<div class="loading">⚡ Simulating cryptographic attacks...</div>';
+
+            try {
+                const response = await fetch('/api/attack-simulation/');
+                const data = await response.json();
+
+                if (data.success) {
+                    const sims = data.attack_simulations;
+                    let html = '<div class="attack-simulation">';
+
+                    // Frequency Analysis
+                    html += `
+                        <div class="attack-card">
+                            <h4>📊 Frequency Analysis</h4>
+                            <p style="font-size: 0.9em; color: #666;">Character frequency attack</p>
+                            <div class="resistance-bar">
+                                <div class="resistance-fill" style="width: ${sims.frequency_analysis.resistance}%"></div>
+                            </div>
+                            <p style="margin-top: 10px; font-weight: bold;">Resistance: ${sims.frequency_analysis.resistance.toFixed(1)}%</p>
+                        </div>
+                    `;
+
+                    // Known Plaintext
+                    html += `
+                        <div class="attack-card">
+                            <h4>🔓 Known Plaintext</h4>
+                            <p style="font-size: 0.9em; color: #666;">With partial plaintext</p>
+                            <div class="resistance-bar">
+                                <div class="resistance-fill" style="width: ${sims.known_plaintext.resistance}%"></div>
+                            </div>
+                            <p style="margin-top: 10px; font-weight: bold;">Resistance: ${sims.known_plaintext.resistance.toFixed(1)}%</p>
+                        </div>
+                    `;
+
+                    // Ciphertext Only
+                    html += `
+                        <div class="attack-card">
+                            <h4>🔒 Ciphertext Only</h4>
+                            <p style="font-size: 0.9em; color: #666;">Brute force scenario</p>
+                            <div class="resistance-bar">
+                                <div class="resistance-fill" style="width: ${sims.ciphertext_only.resistance}%"></div>
+                            </div>
+                            <p style="margin-top: 10px; font-weight: bold;">Resistance: ${sims.ciphertext_only.resistance.toFixed(1)}%</p>
+                        </div>
+                    `;
+
+                    html += '</div>';
+                    document.getElementById('attackSimulations').innerHTML = html;
+                }
+            } catch (error) {
+                console.error('Simulation error:', error);
+                document.getElementById('attackSimulations').innerHTML = '<div class="loading">Error running simulation</div>';
+            }
+        }
+
+        // NEW: Generate Security Report
+        async function generateSecurityReport() {
+            try {
+                const response = await fetch('/api/security-report/');
+                const data = await response.json();
+
+                if (data.success) {
+                    const reportJson = JSON.stringify(data.report, null, 2);
+                    const blob = new Blob([reportJson], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `security_report_${new Date().toISOString()}.json`;
+                    a.click();
+                    alert('✅ Security report downloaded!');
+                }
+            } catch (error) {
+                console.error('Report error:', error);
+                alert('❌ Error generating report');
+            }
+        }
+
+        // Initialize
+        updateStatistics();
+        refreshMessages('PersonA', 'PersonB', 'messagesA');
+        refreshMessages('PersonB', 'PersonA', 'messagesB');
+
+        // Handle Enter key
+        document.getElementById('messageInputA').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendMessage('PersonA', 'PersonB');
+        });
+        document.getElementById('messageInputB').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendMessage('PersonB', 'PersonA');
+        });
+    </script>
+</body>
+</html>

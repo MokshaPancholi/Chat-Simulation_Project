@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure Chat with Custom Encryption</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .encryption-info {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 20px;
+            color: white;
+            backdrop-filter: blur(10px);
+        }
+
+        .chat-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .user-panel {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        .user-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .user-avatar {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+            margin-right: 15px;
+        }
+
+        .user-info h2 {
+            font-size: 1.5em;
+            color: #333;
+        }
+
+        .user-info p {
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        .chat-messages {
+            height: 400px;
+            overflow-y: auto;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+
+        .message {
+            margin-bottom: 15px;
+            padding: 12px 15px;
+            border-radius: 10px;
+            max-width: 80%;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message.sent {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            margin-left: auto;
+        }
+
+        .message.received {
+            background: #e9ecef;
+            color: #333;
+        }
+
+        .message-text {
+            margin-bottom: 5px;
+        }
+
+        .message-meta {
+            font-size: 0.75em;
+            opacity: 0.7;
+        }
+
+        .encrypted-view {
+            font-family: 'Courier New', monospace;
+            font-size: 0.85em;
+            background: rgba(0, 0, 0, 0.05);
+            padding: 5px;
+            border-radius: 5px;
+            margin-top: 5px;
+            word-break: break-all;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        .message-input {
+            flex: 1;
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 25px;
+            font-size: 1em;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        .message-input:focus {
+            border-color: #667eea;
+        }
+
+        .send-btn {
+            padding: 12px 30px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            border-radius: 25px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .send-btn:hover {
+            transform: scale(1.05);
+        }
+
+        .send-btn:active {
+            transform: scale(0.95);
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .toggle-btn {
+            padding: 8px 15px;
+            background: #e9ecef;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 0.9em;
+            transition: background 0.3s;
+        }
+
+        .toggle-btn:hover {
+            background: #dee2e6;
+        }
+
+        .toggle-btn.active {
+            background: #667eea;
+            color: white;
+        }
+
+        .stats-panel {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .stat-label {
+            font-weight: 600;
+            color: #666;
+        }
+
+        .stat-value {
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        .clear-btn {
+            width: 100%;
+            padding: 12px;
+            background: #dc3545;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            margin-top: 15px;
+            transition: background 0.3s;
+        }
+
+        .clear-btn:hover {
+            background: #c82333;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔐 Secure Chat System</h1>
+            <p>Custom End-to-End Encryption with Dynamic Key Rotation</p>
+        </div>
+
+        <div class="encryption-info">
+            <strong>🔑 Encryption Method:</strong> Modified Polyalphabetic Encryption with Dynamic 7-Key Rotation<br>
+            <strong>☁️ Cloud Storage:</strong> MongoDB (NoSQL) - Encrypted Messages Only<br>
+            <strong>🛡️ Security:</strong> Plaintext Never Stored in Database
+        </div>
+
+        <div class="chat-container">
+            <!-- Person A Panel -->
+            <div class="user-panel">
+                <div class="user-header">
+                    <div class="user-avatar">A</div>
+                    <div class="user-info">
+                        <h2>Person A</h2>
+                        <p>Sender</p>
+                    </div>
+                </div>
+
+                <div class="controls">
+                    <button class="toggle-btn" onclick="toggleEncryptedView('A')">
+                        Show Encrypted
+                    </button>
+                    <button class="toggle-btn" onclick="refreshMessages('A')">
+                        Refresh
+                    </button>
+                </div>
+
+                <div class="chat-messages" id="messagesA"></div>
+
+                <div class="input-group">
+                    <input type="text" class="message-input" id="inputA"
+                           placeholder="Type your message..."
+                           onkeypress="handleKeyPress(event, 'A')">
+                    <button class="send-btn" onclick="sendMessage('A')">Send</button>
+                </div>
+            </div>
+
+            <!-- Person B Panel -->
+            <div class="user-panel">
+                <div class="user-header">
+                    <div class="user-avatar">B</div>
+                    <div class="user-info">
+                        <h2>Person B</h2>
+                        <p>Receiver</p>
+                    </div>
+                </div>
+
+                <div class="controls">
+                    <button class="toggle-btn" onclick="toggleEncryptedView('B')">
+                        Show Encrypted
+                    </button>
+                    <button class="toggle-btn" onclick="refreshMessages('B')">
+                        Refresh
+                    </button>
+                </div>
+
+                <div class="chat-messages" id="messagesB"></div>
+
+                <div class="input-group">
+                    <input type="text" class="message-input" id="inputB"
+                           placeholder="Type your message..."
+                           onkeypress="handleKeyPress(event, 'B')">
+                    <button class="send-btn" onclick="sendMessage('B')">Send</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Statistics Panel -->
+        <div class="stats-panel">
+            <h3 style="margin-bottom: 15px;">📊 System Statistics</h3>
+            <div class="stat-item">
+                <span class="stat-label">Total Messages in Database:</span>
+                <span class="stat-value" id="totalMessages">0</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Database Name:</span>
+                <span class="stat-value" id="dbName">-</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Encryption Algorithm:</span>
+                <span class="stat-value">Modified Polyalphabetic</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Key Rotation Cycle:</span>
+                <span class="stat-value">7 Keys</span>
+            </div>
+            <button class="clear-btn" onclick="clearAllMessages()">Clear All Messages</button>
+        </div>
+    </div>
+
+    <script>
+        let showEncrypted = {A: false, B: false};
+
+        // Send message function
+        async function sendMessage(sender) {
+            const inputId = 'input' + sender;
+            const messageInput = document.getElementById(inputId);
+            const message = messageInput.value.trim();
+
+            if (!message) {
+                alert('Please type a message!');
+                return;
+            }
+
+            const senderId = 'Person' + sender;
+            const receiverId = sender === 'A' ? 'PersonB' : 'PersonA';
+
+            try {
+                const response = await fetch('/send/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        sender_id: senderId,
+                        receiver_id: receiverId,
+                        message: message
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    messageInput.value = '';
+                    await refreshMessages('A');
+                    await refreshMessages('B');
+                    await updateStats();
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            } catch (error) {
+                alert('Network error: ' + error.message);
+            }
+        }
+
+        // Refresh messages for a user
+        async function refreshMessages(user) {
+            const userId = 'Person' + user;
+            const messagesDiv = document.getElementById('messages' + user);
+
+            try {
+                const response = await fetch('/receive/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        receiver_id: userId
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    displayMessages(user, data.messages);
+                }
+            } catch (error) {
+                messagesDiv.innerHTML = '<div class="loading">Error loading messages</div>';
+            }
+        }
+
+        // Display messages
+        function displayMessages(user, messages) {
+            const messagesDiv = document.getElementById('messages' + user);
+            const userId = 'Person' + user;
+
+            if (messages.length === 0) {
+                messagesDiv.innerHTML = '<div class="loading">No messages yet</div>';
+                return;
+            }
+
+            let html = '';
+            messages.forEach(msg => {
+                const isSent = msg.sender_id === userId;
+                const messageClass = isSent ? 'sent' : 'received';
+
+                html += `
+                    <div class="message ${messageClass}">
+                        <div class="message-text">${msg.decrypted_message}</div>
+                        ${showEncrypted[user] ? `
+                            <div class="encrypted-view">
+                                🔒 Encrypted: ${msg.encrypted_message}<br>
+                                🔑 Key: ${msg.key_used}
+                            </div>
+                        ` : ''}
+                        <div class="message-meta">
+                            ${isSent ? 'You' : msg.sender_id} • ${msg.timestamp}
+                        </div>
+                    </div>
+                `;
+            });
+
+            messagesDiv.innerHTML = html;
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        // Toggle encrypted view
+        function toggleEncryptedView(user) {
+            showEncrypted[user] = !showEncrypted[user];
+            refreshMessages(user);
+        }
+
+        // Update statistics
+        async function updateStats() {
+            try {
+                const response = await fetch('/stats/');
+                const data = await response.json();
+
+                if (data.success) {
+                    document.getElementById('totalMessages').textContent = data.stats.total_messages;
+                    document.getElementById('dbName').textContent = data.stats.database_name;
+                }
+            } catch (error) {
+                console.error('Error updating stats:', error);
+            }
+        }
+
+        // Clear all messages
+        async function clearAllMessages() {
+            if (!confirm('Are you sure you want to clear all messages?')) {
+                return;
+            }
+
+            try {
+                const response = await fetch('/clear/', {
+                    method: 'POST',
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    alert('All messages cleared!');
+                    await refreshMessages('A');
+                    await refreshMessages('B');
+                    await updateStats();
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        // Handle Enter key press
+        function handleKeyPress(event, sender) {
+            if (event.key === 'Enter') {
+                sendMessage(sender);
+            }
+        }
+
+        // Initialize on page load
+        window.onload = function() {
+            refreshMessages('A');
+            refreshMessages('B');
+            updateStats();
+
+            // Auto-refresh every 3 seconds
+            setInterval(() => {
+                refreshMessages('A');
+                refreshMessages('B');
+                updateStats();
+            }, 3000);
+        };
+    </script>
+</body>
+</html>
