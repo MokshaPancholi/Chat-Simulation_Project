@@ -3,8 +3,17 @@
         self.K1 = "bdioviuw4ew19dk9205jb"
         self.K2 = "ojn@3bvyf6vd816bsk4jf"
         self.K3 = "ewbq230ni55&e7oc01lI1"
+"""# Chat_Simulation_App/encryption.py
 """
+Modified Polyalphabetic Encryption with Dynamic Key Rotation
+Uses 3 base keys to create 7 unique key combinations
+"""
+
 class PolyalphabeticEncryption:
+    """
+    Custom encryption system with dynamic key rotation.
+    NOT for production use - educational demonstration only.
+    """
 
     def __init__(self):
         # Three base keys
@@ -14,9 +23,9 @@ class PolyalphabeticEncryption:
 
         # Seven key combinations (using numeric addition for combined keys)
         self.keys = [
-            self.K1,  # Index 0
-            self.K2,  # Index 1
-            self.K3,  # Index 2
+            self.K1,                           # Index 0
+            self.K2,                           # Index 1
+            self.K3,                           # Index 2
             self._add_keys(self.K1, self.K2),  # Index 3: K1+K2
             self._add_keys(self.K2, self.K3),  # Index 4: K2+K3
             self._add_keys(self.K1, self.K3),  # Index 5: K1+K3
@@ -33,6 +42,30 @@ class PolyalphabeticEncryption:
             "K1+K3",
             "K1+K2+K3"
         ]
+
+    def _add_keys(self, *keys):
+        """
+        Add multiple keys numerically (A=0, B=1, ..., Z=25).
+        Each position adds values mod 26 and converts back to letters.
+        """
+        # Find maximum length
+        max_len = max(len(k) for k in keys)
+        result = []
+
+        for i in range(max_len):
+            sum_value = 0
+            for key in keys:
+                if i < len(key):
+                    # Convert letter to number (A=0, B=1, ..., Z=25)
+                    char = key[i].upper()
+                    if char.isalpha():
+                        sum_value += ord(char) - ord('A')
+
+            # Mod 26 and convert back to letter
+            result_char = chr((sum_value % 26) + ord('A'))
+            result.append(result_char)
+
+        return ''.join(result)
 
     def get_key_index(self, message_count):
         """
