@@ -584,11 +584,11 @@
         let showEncrypted = false;
 
         // Auto-refresh
-        setInterval(() => {
-            refreshMessages('PersonA', 'PersonB', 'messagesA');
-            refreshMessages('PersonB', 'PersonA', 'messagesB');
-            updateStatistics();
-        }, 10000);
+<!--        setInterval(() => {-->
+<!--            refreshMessages('PersonA', 'PersonB', 'messagesA');-->
+<!--            refreshMessages('PersonB', 'PersonA', 'messagesB');-->
+<!--            updateStatistics();-->
+<!--        }, 10000);-->
 
         async function sendMessage(sender, receiver) {
             const inputId = sender === 'PersonA' ? 'messageInputA' : 'messageInputB';
