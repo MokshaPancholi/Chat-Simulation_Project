@@ -33,8 +33,8 @@ def send_message(request):
             if not all([sender_id, receiver_id, message]):
                 return JsonResponse({'success': False, 'error': 'Missing data'}, status=400)
 
-            # Get current message count for key rotation
-            message_count = db.get_message_count()
+            # Get current message count for THIS SENDER only (for key rotation)
+            message_count = db.get_sender_message_count(sender_id)
 
             # Encrypt message with dynamic key
             encrypted_data = encryptor.encrypt(message, message_count)

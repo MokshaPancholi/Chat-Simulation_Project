@@ -1,10 +1,21 @@
 from pymongo import MongoClient
 from datetime import datetime
+# self.connection_string = "mongodb+srv://Admin:cAnUeNcRpTmYfhacKiNgKeY9uk8@chatapplication-project.qzpwcex.mongodb.net/?appName=chatapplication-project"
+# Chat_Simulation_App/mongo_utils.py
+from pymongo import MongoClient
+from datetime import datetime
 
 
 class MongoDBHandler:
+    """
+    Enhanced MongoDB handler for cloud-based encrypted chat storage.
+    Includes methods for AI analysis and security monitoring.
+    """
+
     def __init__(self):
         try:
+            # MongoDB Atlas connection string
+            # REPLACE THIS with your actual connection string
             self.connection_string = "mongodb+srv://Admin:cAnUeNcRpTmYfhacKiNgKeY9uk8@chatapplication-project.qzpwcex.mongodb.net/?appName=chatapplication-project"
 
             self.client = MongoClient(self.connection_string)
@@ -69,6 +80,16 @@ class MongoDBHandler:
             return 0
 
         return self.messages_collection.count_documents({})
+
+    def get_sender_message_count(self, sender_id):
+        """
+        NEW: Get message count for specific sender only.
+        Used for per-sender key rotation.
+        """
+        if not self.client:
+            return 0
+
+        return self.messages_collection.count_documents({'sender_id': sender_id})
 
     def clear_all_messages(self):
         """Clear all messages from database"""

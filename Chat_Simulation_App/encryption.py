@@ -4,24 +4,26 @@
         self.K2 = "ojn@3bvyf6vd816bsk4jf"
         self.K3 = "ewbq230ni55&e7oc01lI1"
 """
-
 class PolyalphabeticEncryption:
+
     def __init__(self):
+        # Three base keys
+        self.K1 = "SECUREKEY"
+        self.K2 = "CLOUDBASE"
+        self.K3 = "NOSQLDATA"
 
-        self.K1 = "bdioviuw4ew19dk9205jb"
-        self.K2 = "ojn@3bvyf6vd816bsk4jf"
-        self.K3 = "ewbq230ni55&e7oc01lI1"
-
+        # Seven key combinations (using numeric addition for combined keys)
         self.keys = [
-            self.K1,                    # Index 0
-            self.K2,                    # Index 1
-            self.K3,                    # Index 2
-            self.K1 + self.K2,          # Index 3
-            self.K2 + self.K3,          # Index 4
-            self.K1 + self.K3,          # Index 5
-            self.K1 + self.K2 + self.K3 # Index 6
+            self.K1,  # Index 0
+            self.K2,  # Index 1
+            self.K3,  # Index 2
+            self._add_keys(self.K1, self.K2),  # Index 3: K1+K2
+            self._add_keys(self.K2, self.K3),  # Index 4: K2+K3
+            self._add_keys(self.K1, self.K3),  # Index 5: K1+K3
+            self._add_keys(self.K1, self.K2, self.K3)  # Index 6: K1+K2+K3
         ]
 
+        # Key names for display
         self.key_names = [
             "K1",
             "K2",
