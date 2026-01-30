@@ -588,7 +588,7 @@
             refreshMessages('PersonA', 'PersonB', 'messagesA');
             refreshMessages('PersonB', 'PersonA', 'messagesB');
             updateStatistics();
-        }, 3000);
+        }, 10000);
 
         async function sendMessage(sender, receiver) {
             const inputId = sender === 'PersonA' ? 'messageInputA' : 'messageInputB';
