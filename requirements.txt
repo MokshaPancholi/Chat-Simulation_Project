@@ -1,0 +1,18 @@
+# Requirements for Double-Layer Encryption Chat System
+# Install with: pip install -r requirements.txt
+
+# Django Framework
+Django==4.2.0
+
+# MongoDB Driver
+pymongo==4.6.0
+
+# Cryptography Library (for DES encryption)
+# PyCryptodome provides DES implementation
+pycryptodome==3.19.0
+
+# Optional: For enhanced security analysis
+numpy>=1.26.0
+
+# Optional: For development
+python-dotenv==1.0.0

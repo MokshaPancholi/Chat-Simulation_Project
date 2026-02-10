@@ -12,8 +12,11 @@ urlpatterns = [
     path('api/statistics/', views.get_statistics, name='statistics'),
     path('api/clear/', views.clear_messages, name='clear_messages'),
 
-    # NEW: AI Security Analysis Endpoints (Degree-Level)
+    # AI Security Analysis Endpoints
     path('api/ai-analysis/', views.ai_security_analysis, name='ai_analysis'),
     path('api/attack-simulation/', views.attack_simulation, name='attack_simulation'),
     path('api/security-report/', views.security_report, name='security_report'),
+
+    # NEW: Encryption System Demonstration
+    path('api/encryption-demo/', views.encryption_demo, name='encryption_demo'),
 ]
