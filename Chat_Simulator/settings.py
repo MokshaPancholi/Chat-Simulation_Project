@@ -1,6 +1,6 @@
 # Chat_Simulator/settings.py
 """
-Django settings for Chat_Simulator project
+Django settings for Secure Chat Simulator project
 """
 
 from pathlib import Path
@@ -8,7 +8,7 @@ import os
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = 'django-insecure-chat-simulator-secret-key-2025'
+SECRET_KEY = 'django-insecure-secure-chat-project-2025'
 
 DEBUG = True
 
@@ -22,7 +22,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'Chat_Simulation_App',  # Your app name
+    'Chat_Simulation_App',
 ]
 
 MIDDLEWARE = [
@@ -40,7 +40,9 @@ ROOT_URLCONF = 'Chat_Simulator.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        'DIRS': [
+            BASE_DIR / 'Chat_Simulation_App' / 'templates',
+        ],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -53,9 +55,11 @@ TEMPLATES = [
     },
 ]
 
+AUTH_USER_MODEL = 'Chat_Simulation_App.ChatUser'
+
 WSGI_APPLICATION = 'Chat_Simulator.wsgi.application'
 
-# Database - SQLite for Django admin (we use MongoDB for chat)
+# Database - SQLite for Django admin/auth (MongoDB for messages)
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
@@ -79,13 +83,18 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
+# Authentication
+LOGIN_URL = '/login/'
+LOGIN_REDIRECT_URL = '/chat/'
+LOGOUT_REDIRECT_URL = '/login/'
+
 # Internationalization
 LANGUAGE_CODE = 'en-us'
 TIME_ZONE = 'UTC'
 USE_I18N = True
 USE_TZ = True
 
-# Static files (CSS, JavaScript, Images)
+# Static files
 STATIC_URL = '/static/'
 STATICFILES_DIRS = [
     BASE_DIR / 'static',

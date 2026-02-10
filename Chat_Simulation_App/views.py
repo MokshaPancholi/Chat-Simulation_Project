@@ -1,13 +1,16 @@
 # Chat_Simulation_App/views.py
 """
-Updated views to support double-layer encryption system.
-Handles: Polyalphabetic + DES encryption with integrity verification
+Django Views for Secure Chat Application
+Handles authentication, message encryption/decryption, and user-specific chat
 """
 
-from django.shortcuts import render
+from django.shortcuts import render, redirect
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
+from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.decorators import login_required
 import json
+
 from .encryption import PolyalphabeticEncryption
 from .mongo_utils import MongoDBHandler
 from .ai_security_analyzer import AISecurityAnalyzer
@@ -18,64 +21,135 @@ db = MongoDBHandler()
 ai_analyzer = AISecurityAnalyzer()
 
 
-def chat_view(request):
-    """Render main chat interface"""
-    return render(request, 'Chat_Simulation_App/index.html')
+# ==========================================
+# AUTHENTICATION VIEWS
+# ==========================================
 
+def login_view(request):
+    """
+    Login page for both User A and User B.
+    Shows separate login forms for each user.
+    """
+    if request.method == 'POST':
+        username = request.POST.get('username')
+        password = request.POST.get('password')
+
+        user = authenticate(request, username=username, password=password)
+
+        if user is not None:
+            login(request, user)
+            return redirect('chat')
+        else:
+            return render(request, 'Chat_Simulation_App/login.html', {
+                'error': 'Invalid credentials'
+            })
+
+    return render(request, 'Chat_Simulation_App/login.html')
+
+
+def logout_view(request):
+    """Logout current user"""
+    logout(request)
+    return redirect('login')
+
+
+# ==========================================
+# CHAT INTERFACE
+# ==========================================
+
+@login_required
+def chat_view(request):
+    """
+    Main chat interface (WhatsApp-style UI).
+    Shows user-specific chat with their conversation partner.
+    """
+    current_user = request.user
+
+    # Determine conversation partner
+    if current_user.username == 'userA':
+        partner_username = 'userB'
+        partner_display = 'User B'
+    elif current_user.username == 'userB':
+        partner_username = 'userA'
+        partner_display = 'User A'
+    else:
+        # Handle other users if needed
+        partner_username = 'Unknown'
+        partner_display = 'Unknown'
+
+    context = {
+        'current_user': current_user.username,
+        'current_display': current_user.get_full_name() or current_user.username,
+        'partner_username': partner_username,
+        'partner_display': partner_display,
+        'message_count': current_user.message_count if hasattr(current_user, 'message_count') else 0
+    }
+
+    return render(request, 'Chat_Simulation_App/chat.html', context)
+
+
+# ==========================================
+# MESSAGE OPERATIONS (API ENDPOINTS)
+# ==========================================
 
 @csrf_exempt
+@login_required
 def send_message(request):
     """
-    Handle message sending with DOUBLE-LAYER encryption and integrity check.
+    Handle message sending with double-layer encryption.
+
+    ENCRYPTION FLOW:
+        Plaintext → Polyalphabetic → Ciphertext1 → DES → Ciphertext2 (stored)
 
     Process:
-    1. Get plaintext message from user
-    2. Encrypt with Polyalphabetic cipher (Layer 1)
-    3. Encrypt with DES (Layer 2)
-    4. Generate SHA-256 integrity hash
-    5. Store only encrypted data in cloud database
+        1. Get plaintext message from authenticated user
+        2. Get message count for key selection
+        3. Apply Layer 1: Polyalphabetic encryption
+        4. Apply Layer 2: DES encryption
+        5. Generate SHA-256 integrity hash
+        6. Store ONLY encrypted data in MongoDB
+        7. Increment user's message count
     """
     if request.method == 'POST':
         try:
             data = json.loads(request.body)
-            sender_id = data.get('sender_id')
-            receiver_id = data.get('receiver_id')
+            receiver_username = data.get('receiver_username')
             message = data.get('message')
 
-            if not all([sender_id, receiver_id, message]):
+            if not message or not receiver_username:
                 return JsonResponse({
                     'success': False,
-                    'error': 'Missing required fields'
+                    'error': 'Missing message or receiver'
                 }, status=400)
 
-            # Get current message count for THIS SENDER (for key rotation)
-            message_count = db.get_sender_message_count(sender_id)
+            # Get current user
+            sender_username = request.user.username
+
+            # Get message count for key selection
+            message_count = db.get_sender_message_count(sender_username)
 
             # ==========================================
             # DOUBLE-LAYER ENCRYPTION
             # ==========================================
             encrypted_data = encryptor.encrypt(message, message_count)
 
-            # Store in cloud database (ONLY encrypted data)
+            # Store ONLY encrypted data in cloud
             message_id = db.save_encrypted_message(
-                sender_id=sender_id,
-                receiver_id=receiver_id,
-                encrypted_message=encrypted_data['ciphertext'],  # Double-encrypted
+                sender_id=sender_username,
+                receiver_id=receiver_username,
+                encrypted_message=encrypted_data['ciphertext'],  # Ciphertext2
                 key_index=encrypted_data['key_index'],
-                integrity_hash=encrypted_data['integrity_hash']  # For verification
+                integrity_hash=encrypted_data['integrity_hash']
             )
 
             return JsonResponse({
                 'success': True,
                 'message_id': str(message_id),
                 'encryption_info': {
-                    'encrypted_preview': encrypted_data['ciphertext'][:50] + '...',
-                    'polyalphabetic_key': encrypted_data['key_used'],
-                    'des_encryption': 'Applied',
-                    'integrity_hash': encrypted_data['integrity_hash'][:16] + '...',
-                    'layers': 2
-                },
-                'message_count': message_count + 1
+                    'key_used': encrypted_data['key_used'],
+                    'layers': 2,
+                    'encrypted_preview': encrypted_data['ciphertext'][:40] + '...'
+                }
             })
 
         except Exception as e:
@@ -90,138 +164,152 @@ def send_message(request):
     }, status=405)
 
 
+@login_required
 def get_messages(request):
     """
-    Retrieve and decrypt messages for display.
+    Retrieve and decrypt messages for the authenticated user.
+
+    DECRYPTION FLOW:
+        Ciphertext2 → DES → Ciphertext1 → Polyalphabetic → Plaintext
 
     Process:
-    1. Fetch double-encrypted messages from database
-    2. Verify integrity hash (optional)
-    3. Decrypt with DES (Layer 2)
-    4. Decrypt with Polyalphabetic cipher (Layer 1)
-    5. Return plaintext or encrypted view based on parameter
+        1. Fetch encrypted messages for current user's conversation
+        2. For each message:
+           a. Verify integrity hash (optional)
+           b. Apply DES decryption (Layer 2)
+           c. Apply Polyalphabetic decryption (Layer 1)
+           d. Return plaintext to authorized user
+        3. Messages are decrypted ONLY when displayed to authorized user
     """
     try:
-        sender_id = request.GET.get('sender_id')
-        receiver_id = request.GET.get('receiver_id')
+        current_user = request.user.username
+        partner_username = request.GET.get('partner_username')
         show_encrypted = request.GET.get('show_encrypted', 'false') == 'true'
-        verify_integrity = request.GET.get('verify_integrity', 'true') == 'true'
 
-        if not sender_id or not receiver_id:
+        if not partner_username:
             return JsonResponse({
                 'success': False,
-                'error': 'Missing sender_id or receiver_id'
+                'error': 'Partner username required'
             }, status=400)
 
-        # Get all messages for this conversation
-        encrypted_messages = db.get_conversation(sender_id, receiver_id)
+        # Get conversation between current user and partner
+        encrypted_messages = db.get_conversation(current_user, partner_username)
 
         messages = []
-        integrity_warnings = []
 
         for msg in encrypted_messages:
             try:
                 if show_encrypted:
-                    # Show encrypted version (for demonstration)
+                    # Show encrypted version (for demonstration/debugging)
                     messages.append({
                         'sender': msg['sender_id'],
                         'message': msg['encrypted_message'],
                         'key_used': encryptor.get_key_name(msg['key_index']),
                         'timestamp': msg['timestamp'].strftime('%H:%M:%S'),
                         'is_encrypted': True,
-                        'layers': msg.get('encryption_layers', 2),
-                        'has_integrity_hash': bool(msg.get('integrity_hash'))
+                        'is_own_message': (msg['sender_id'] == current_user)
                     })
                 else:
                     # ==========================================
                     # DOUBLE-LAYER DECRYPTION
                     # ==========================================
 
-                    # Optional: Verify integrity before decrypting
-                    verify_hash = msg.get('integrity_hash') if verify_integrity else None
+                    # Decrypt message (automatic)
+                    decrypted = encryptor.decrypt(
+                        msg['encrypted_message'],
+                        msg['key_index'],
+                        msg.get('integrity_hash')  # Verify integrity
+                    )
 
-                    try:
-                        decrypted = encryptor.decrypt(
-                            msg['encrypted_message'],
-                            msg['key_index'],
-                            verify_hash
-                        )
+                    messages.append({
+                        'sender': msg['sender_id'],
+                        'message': decrypted,  # Plaintext shown only to authorized user
+                        'timestamp': msg['timestamp'].strftime('%H:%M:%S'),
+                        'is_encrypted': False,
+                        'is_own_message': (msg['sender_id'] == current_user)
+                    })
 
-                        messages.append({
-                            'sender': msg['sender_id'],
-                            'message': decrypted,
-                            'timestamp': msg['timestamp'].strftime('%H:%M:%S'),
-                            'is_encrypted': False,
-                            'integrity_verified': verify_integrity
-                        })
+            except ValueError as e:
+                # Handle integrity check failures
+                if "INTEGRITY CHECK FAILED" in str(e):
+                    messages.append({
+                        'sender': msg['sender_id'],
+                        'message': '[⚠️ MESSAGE INTEGRITY COMPROMISED]',
+                        'timestamp': msg['timestamp'].strftime('%H:%M:%S'),
+                        'is_encrypted': False,
+                        'is_own_message': (msg['sender_id'] == current_user),
+                        'error': 'Integrity verification failed'
+                    })
+                else:
+                    raise e
 
-                    except ValueError as ve:
-                        # Integrity check failed
-                        if "INTEGRITY CHECK FAILED" in str(ve):
-                            integrity_warnings.append({
-                                'timestamp': msg['timestamp'].strftime('%H:%M:%S'),
-                                'sender': msg['sender_id'],
-                                'error': 'Message integrity compromised!'
-                            })
-                            # Still attempt decryption without verification
-                            decrypted = encryptor.decrypt(
-                                msg['encrypted_message'],
-                                msg['key_index'],
-                                None  # Skip verification
-                            )
-                            messages.append({
-                                'sender': msg['sender_id'],
-                                'message': decrypted + ' [⚠️ INTEGRITY WARNING]',
-                                'timestamp': msg['timestamp'].strftime('%H:%M:%S'),
-                                'is_encrypted': False,
-                                'integrity_verified': False
-                            })
-                        else:
-                            raise ve
-
-            except Exception as e:
-                print(f"Error processing message: {e}")
-                continue
-
-        response_data = {
+        return JsonResponse({
             'success': True,
             'messages': messages,
             'total_count': len(messages),
-            'encryption_layers': 2
-        }
-
-        if integrity_warnings:
-            response_data['integrity_warnings'] = integrity_warnings
-
-        return JsonResponse(response_data)
+            'current_user': current_user
+        })
 
     except Exception as e:
         return JsonResponse({
             'success': False,
-            'error': f'Retrieval failed: {str(e)}'
+            'error': f'Message retrieval failed: {str(e)}'
         }, status=500)
 
 
+@login_required
+def get_user_info(request):
+    """Get current user information"""
+    user = request.user
+
+    # Determine partner
+    if user.username == 'userA':
+        partner = 'userB'
+    elif user.username == 'userB':
+        partner = 'userA'
+    else:
+        partner = 'Unknown'
+
+    return JsonResponse({
+        'success': True,
+        'user': {
+            'username': user.username,
+            'display_name': user.get_full_name() or user.username,
+            'message_count': db.get_sender_message_count(user.username),
+            'partner': partner
+        }
+    })
+
+
+# ==========================================
+# STATISTICS & ANALYSIS
+# ==========================================
+
+@login_required
 def get_statistics(request):
-    """
-    Get comprehensive database and encryption statistics.
-    """
+    """Get encryption statistics for current user"""
     try:
-        # Get database stats
-        stats = db.get_database_stats()
+        current_user = request.user.username
 
-        # Add detailed encryption info
-        stats['encryption'] = encryptor.get_key_info()
+        # Get user-specific stats
+        user_message_count = db.get_sender_message_count(current_user)
 
-        # Add key distribution
-        stats['key_distribution'] = db.get_key_distribution()
+        # Get system-wide stats
+        system_stats = db.get_database_stats()
 
-        # Add ciphertext statistics
-        stats['ciphertext_stats'] = db.get_ciphertext_statistics()
+        # Add encryption system info
+        encryption_info = encryptor.get_system_info()
 
         return JsonResponse({
             'success': True,
-            'statistics': stats
+            'user_stats': {
+                'username': current_user,
+                'messages_sent': user_message_count,
+                'current_key_index': user_message_count % 7,
+                'current_key_name': encryptor.get_key_name(user_message_count % 7)
+            },
+            'system_stats': system_stats,
+            'encryption_system': encryption_info
         })
 
     except Exception as e:
@@ -232,17 +320,15 @@ def get_statistics(request):
 
 
 @csrf_exempt
+@login_required
 def clear_messages(request):
-    """
-    Clear all messages from database.
-    """
+    """Clear all messages (admin function)"""
     if request.method == 'POST':
         try:
             result = db.clear_all_messages()
             return JsonResponse({
                 'success': True,
-                'deleted_count': result,
-                'message': f'Cleared {result} encrypted messages'
+                'deleted_count': result
             })
         except Exception as e:
             return JsonResponse({
@@ -256,17 +342,14 @@ def clear_messages(request):
     }, status=405)
 
 
-# ============================================
-# AI SECURITY ANALYSIS ENDPOINTS
-# ============================================
+# ==========================================
+# AI SECURITY ANALYSIS (Academic Feature)
+# ==========================================
 
+@login_required
 def ai_security_analysis(request):
-    """
-    AI-assisted security analysis endpoint.
-    Analyzes double-encrypted message security.
-    """
+    """AI-powered security analysis of encryption"""
     try:
-        # Get all encrypted messages from database
         all_messages = db.get_all_messages()
 
         if not all_messages:
@@ -275,21 +358,11 @@ def ai_security_analysis(request):
                 'analysis': {
                     'security_score': 0,
                     'risk_level': 'NO_DATA',
-                    'message': 'No messages to analyze. Send some messages first.',
-                    'encryption_layers': 2
+                    'message': 'No messages to analyze'
                 }
             })
 
-        # Run AI analysis on double-encrypted data
         analysis = ai_analyzer.analyze_encryption_strength(all_messages)
-
-        # Add encryption layer info
-        analysis['encryption_info'] = {
-            'layers': 2,
-            'layer_1': 'Polyalphabetic Cipher (7 rotating keys)',
-            'layer_2': 'DES (Data Encryption Standard)',
-            'integrity': 'SHA-256 Hash Verification'
-        }
 
         return JsonResponse({
             'success': True,
@@ -303,54 +376,9 @@ def ai_security_analysis(request):
         }, status=500)
 
 
-def attack_simulation(request):
-    """
-    Simulate cryptographic attack scenarios.
-    Tests resistance of double-layer encryption.
-    """
-    try:
-        all_messages = db.get_all_messages()
-
-        if not all_messages:
-            return JsonResponse({
-                'success': True,
-                'simulations': {
-                    'message': 'No messages to test. Send some messages first.'
-                }
-            })
-
-        # Run attack simulations
-        attack_results = ai_analyzer.simulate_attack_scenarios(all_messages)
-
-        # Add context about double-layer protection
-        attack_results['double_layer_note'] = (
-            'Double-layer encryption (Polyalphabetic + DES) significantly '
-            'increases attack difficulty. Attacker must break both layers.'
-        )
-
-        return JsonResponse({
-            'success': True,
-            'attack_simulations': attack_results,
-            'interpretation': {
-                'frequency_analysis': 'Tests if DES-encrypted output reveals character patterns',
-                'known_plaintext': 'Tests resistance when attacker has plaintext-ciphertext pairs',
-                'ciphertext_only': 'Tests brute-force difficulty (must break DES + Polyalphabetic)'
-            },
-            'protection_layers': 2
-        })
-
-    except Exception as e:
-        return JsonResponse({
-            'success': False,
-            'error': str(e)
-        }, status=500)
-
-
+@login_required
 def security_report(request):
-    """
-    Generate comprehensive security report.
-    Complete analysis for academic presentation.
-    """
+    """Generate comprehensive security report"""
     try:
         all_messages = db.get_all_messages()
 
@@ -359,43 +387,18 @@ def security_report(request):
                 'success': True,
                 'report': {
                     'status': 'NO_DATA',
-                    'message': 'Send messages to generate security report'
+                    'message': 'No messages to analyze'
                 }
             })
 
-        # Generate full report
         report = ai_analyzer.generate_security_report(all_messages)
 
-        # Add encryption system details
-        report['encryption_system'] = {
-            'architecture': 'Double-Layer Hybrid Encryption',
-            'layer_1': {
-                'name': 'Polyalphabetic Cipher',
-                'type': 'Classical Cryptography',
-                'keys': 7,
-                'rotation': 'Message count based (modulo 7)'
-            },
-            'layer_2': {
-                'name': 'DES',
-                'type': 'Symmetric Key Cryptography',
-                'key_size': '64 bits (8 bytes)',
-                'block_size': '64 bits',
-                'mode': 'ECB'
-            },
-            'integrity': {
-                'method': 'SHA-256 Cryptographic Hash',
-                'purpose': 'Detect message tampering',
-                'length': '256 bits (32 bytes)'
-            }
-        }
+        # Add system info
+        report['encryption_system'] = encryptor.get_system_info()
 
         return JsonResponse({
             'success': True,
-            'report': report,
-            'disclaimer': (
-                'This analysis demonstrates academic cryptographic concepts. '
-                'Production systems should use modern standards like AES-256.'
-            )
+            'report': report
         })
 
     except Exception as e:
@@ -405,29 +408,42 @@ def security_report(request):
         }, status=500)
 
 
-# ==========================================
-# NEW: Encryption System Demo Endpoint
-# ==========================================
-
+@login_required
 def encryption_demo(request):
-    """
-    NEW: Demonstrate the complete encryption/decryption flow.
-    Useful for presentations and debugging.
-    """
+    """Demonstrate encryption/decryption process"""
     try:
         sample_text = request.GET.get('text', 'Hello World')
         message_num = int(request.GET.get('message_num', 0))
 
-        # Get demonstration
-        demo = encryptor.demonstrate_encryption_flow(sample_text, message_num)
+        # Encrypt
+        encrypted = encryptor.encrypt(sample_text, message_num)
+
+        # Get intermediate steps
+        key_index = message_num % 7
+        key = encryptor.keys[key_index]
+
+        # Layer 1 output
+        ciphertext1 = encryptor._encrypt_polyalphabetic(sample_text, key)
 
         return JsonResponse({
             'success': True,
-            'demonstration': demo,
-            'educational_note': (
-                'This shows the step-by-step encryption process: '
-                'Plaintext → Polyalphabetic → DES → Final Ciphertext'
-            )
+            'demonstration': {
+                'step_0_plaintext': sample_text,
+                'step_1_polyalphabetic': {
+                    'key_index': key_index,
+                    'key_name': encryptor.get_key_name(key_index),
+                    'key_value': key,
+                    'output': ciphertext1
+                },
+                'step_2_des': {
+                    'input': ciphertext1,
+                    'output': encrypted['ciphertext'][:50] + '...'
+                },
+                'step_3_integrity': {
+                    'hash': encrypted['integrity_hash'][:32] + '...'
+                },
+                'final_ciphertext': encrypted['ciphertext']
+            }
         })
 
     except Exception as e:
